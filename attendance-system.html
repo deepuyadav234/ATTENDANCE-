@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attendance System</title>
+<style>
+  :root {
+    --bg:#eef2f4; --panel:#ffffff; --text:#1c2b33; --muted:#62747e; --border:#d3dce1;
+    --accent:#0f766e; --accent-text:#fff; --ok:#15803d; --late:#b45309; --bad:#b91c1c;
+    --ok-bg:#dcfce7; --late-bg:#fef3c7; --bad-bg:#fee2e2; --track:#e2e8ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#12181b; --panel:#1c2429; --text:#e8eef1; --muted:#97a8b1; --border:#33424a;
+      --accent:#2dd4bf; --accent-text:#06231f; --ok:#4ade80; --late:#fbbf24; --bad:#f87171;
+      --ok-bg:#12351f; --late-bg:#3b2d0b; --bad-bg:#401818; --track:#2c383f;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:"Segoe UI",system-ui,sans-serif; }
+  h1,h2,h3 { margin:0; }
+  h1 { font-size:22px; } h2 { font-size:17px; margin-bottom:12px; } h3 { font-size:16px; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;
+         padding:14px 20px; background:var(--panel); border-bottom:1px solid var(--border); }
+  .who { display:flex; gap:12px; align-items:center; color:var(--muted); font-size:14px; }
+  .layout { max-width:1150px; margin:0 auto; padding:20px 16px; display:grid;
+            grid-template-columns:260px 1fr; gap:20px; align-items:start; }
+  @media (max-width:800px) { .layout { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:18px; }
+  .empty { color:var(--muted); text-align:center; padding:40px 18px; }
+  input,select { width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border);
+                 background:transparent; color:var(--text); font-size:15px; margin-top:6px; }
+  label { font-size:13px; color:var(--muted); display:block; margin-top:10px; }
+  button { padding:9px 14px; border-radius:8px; border:0; cursor:pointer; font-size:14px;
+           background:var(--accent); color:var(--accent-text); }
+  button.ghost { background:transparent; color:var(--text); border:1px solid var(--border); }
+  button.danger { background:transparent; color:var(--bad); border:1px solid var(--bad); }
+  button.sm { padding:5px 10px; font-size:13px; }
+  :focus-visible { outline:3px solid #f59e0b; outline-offset:2px; }
+  form button { margin-top:12px; }
+  .clist { list-style:none; margin:0 0 14px; padding:0; display:grid; gap:6px; }
+  .clist button { width:100%; text-align:left; background:transparent; color:var(--text);
+                  border:1px solid var(--border); }
+  .clist button.on { background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
+  .clist small { display:block; opacity:.75; }
+  .tabs { display:flex; gap:6px; margin:14px 0; flex-wrap:wrap; }
+  .tabs button { background:transparent; color:var(--text); border:1px solid var(--border); }
+  .tabs button.on { background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
+  .head { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:end; margin-bottom:14px; }
+  .bar > div { min-width:150px; } .bar input { margin-top:4px; }
+  .tbl { width:100%; border-collapse:collapse; font-size:14px; }
+  .tbl th,.tbl td { padding:9px 8px; border-bottom:1px solid var(--border); text-align:left; }
+  .tbl th { color:var(--muted); font-weight:600; font-size:13px; }
+  .scroll { overflow-x:auto; }
+  .pa { display:inline-flex; gap:4px; }
+  .pa button { background:transparent; color:var(--muted); border:1px solid var(--border); min-width:64px; }
+  .pa button.P.on { background:var(--ok-bg); color:var(--ok); border-color:var(--ok); }
+  .pa button.L.on { background:var(--late-bg); color:var(--late); border-color:var(--late); }
+  .pa button.A.on { background:var(--bad-bg); color:var(--bad); border-color:var(--bad); }
+  .badge { padding:3px 9px; border-radius:99px; font-size:12px; font-weight:600; }
+  .badge.good { background:var(--ok-bg); color:var(--ok); }
+  .badge.risk { background:var(--late-bg); color:var(--late); }
+  .badge.low { background:var(--bad-bg); color:var(--bad); }
+  .badge.none { background:var(--track); color:var(--muted); }
+  .muted { color:var(--muted); font-size:14px; }
+  .login { max-width:400px; margin:8vh auto; }
+  .seg { display:flex; gap:6px; margin:12px 0; }
+  .seg button { flex:1; background:transparent; color:var(--text); border:1px solid var(--border); }
+  .seg button.on { background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; }
+  .ring { --p:0; --c:var(--ok); width:92px; height:92px; border-radius:50%; flex:none;
+          background:conic-gradient(var(--c) calc(var(--p) * 1%), var(--track) 0);
+          display:grid; place-items:center; }
+  .ring span { width:70px; height:70px; border-radius:50%; background:var(--panel);
+               display:grid; place-items:center; font-weight:700; font-size:18px; }
+  .scard { display:flex; gap:16px; align-items:center; }
+  .counts { display:flex; gap:10px; font-size:13px; margin-top:8px; flex-wrap:wrap; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; }
+  details { margin-top:12px; } summary { cursor:pointer; color:var(--muted); font-size:14px; }
+  .hist { display:flex; justify-content:space-between; padding:5px 0; font-size:14px;
+          border-bottom:1px solid var(--border); }
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--text);
+           color:var(--bg); padding:10px 18px; border-radius:8px; opacity:0; pointer-events:none;
+           transition:opacity .2s; font-size:14px; }
+  #toast.show { opacity:1; }
+  .note { font-size:12px; color:var(--muted); margin-top:16px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="toast" role="status"></div>
+
+<script>
+  /* ---------- Data layer (saved in the browser's localStorage) ---------- */
+  const KEY = "attendance_system_v2";
+  const root = document.getElementById("root");
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  const today = () => iso(new Date());
+  const uid = () => Math.random().toString(36).slice(2, 9);
+
+  let db = null;
+  try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast("Could not save: browser storage is blocked"); } }
+
+  function seed() {
+    const list = [["101","Aarav Sharma"],["102","Diya Verma"],["103","Rohan Gupta"],["104","Sneha Singh"],["105","Kabir Khan"],["106","Isha Mishra"]];
+    db = {
+      professors: [{ id:"p1", name:"Dr. Meera Rao", user:"prof", pass:"prof123" }],
+      students: list.map(([roll,name]) => ({ roll, name, pin:"1234" })),
+      courses: [{ id:"c1", profId:"p1", name:"Data Structures", code:"CS201", threshold:75, rolls:list.map(s => s[0]) }],
+      records: { c1: {} }
+    };
+    const bias = [0.05, 0.1, 0.35, 0.2, 0.5, 0.08];
+    const d = new Date(); let n = 0;
+    while (n < 12) {
+      d.setDate(d.getDate() - 1);
+      if (d.getDay() % 6 === 0) continue;               // skip Sat/Sun
+      const day = {};
+      db.students.forEach((s, i) => {
+        const r = Math.random();
+        day[s.roll] = r < bias[i] ? "A" : r < bias[i] + 0.07 ? "L" : "P";
+      });
+      db.records.c1[iso(d)] = day; n++;
+    }
+    save();
+  }
+  if (!db || !db.courses) seed();
+
+  /* ---------- State ---------- */
+  let session = null;                       // {role:"prof",id} or {role:"student",roll}
+  const ui = { role:"prof", mode:"login", tab:"mark", courseId:null, date:today() };
+
+  /* ---------- Helpers ---------- */
+  function toast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+  const rosterOf = (c) => c.rolls.map(r => db.students.find(s => s.roll === r)).filter(Boolean);
+
+  function stats(cid, roll) {
+    let P = 0, A = 0, L = 0;
+    for (const day of Object.values(db.records[cid] || {})) {
+      const v = day[roll];
+      if (v === "P") P++; else if (v === "A") A++; else if (v === "L") L++;
+    }
+    const total = P + A + L, att = P + L;           // late counts as attended
+    return { P, A, L, total, att, pct: total ? att / total * 100 : 0 };
+  }
+
+  function statusOf(s, t) {
+    if (!s.total) return ["none", "No data"];
+    if (s.pct >= t) return ["good", "Good"];
+    if (s.pct >= t - 10) return ["risk", "At risk"];
+    return ["low", "Low"];
+  }
+
+  function advice(s, t) {
+    if (!s.total) return "No classes recorded yet.";
+    const q = t / 100;
+    if (s.pct >= t) {
+      const skip = Math.floor(s.att / q - s.total + 1e-9);
+      return skip > 0 ? `You can miss ${skip} more class${skip > 1 ? "es" : ""} and stay above ${t}%.`
+                      : "You are right at the limit. Don't miss the next class.";
+    }
+    const need = Math.ceil((q * s.total - s.att) / (1 - q) - 1e-9);
+    return `Attend the next ${need} class${need > 1 ? "es" : ""} in a row to reach ${t}%.`;
+  }
+
+  const currentProf = () => db.professors.find(p => p.id === session.id);
+
+  /* ---------- Views ---------- */
+  function render() {
+    if (!session) return renderLogin();
+    session.role === "prof" ? renderProf() : renderStudent();
+  }
+
+  function renderLogin() {
+    const prof = ui.role === "prof";
+    let form;
+    if (prof && ui.mode === "login") {
+      form = `<form data-form="login-prof">
+        <label>Username<input name="user" required autocomplete="username"></label>
+        <label>Password<input name="pass" type="password" required autocomplete="current-password"></label>
+        <button>Log in</button></form>
+        <p class="muted">No account? <a href="#" data-act="mode" data-v="register">Register as professor</a></p>`;
+    } else if (prof) {
+      form = `<form data-form="register">
+        <label>Full name<input name="name" required></label>
+        <label>Username<input name="user" required></label>
+        <label>Password<input name="pass" type="password" required minlength="4"></label>
+        <button>Create account</button></form>
+        <p class="muted"><a href="#" data-act="mode" data-v="login">Back to log in</a></p>`;
+    } else {
+      form = `<form data-form="login-student">
+        <label>Roll number<input name="roll" required></label>
+        <label>PIN<input name="pin" type="password" required></label>
+        <button>View my attendance</button></form>`;
+    }
+    root.innerHTML = `<div class="card login">
+      <h1>Attendance system</h1>
+      <div class="seg">
+        <button class="${prof ? "on" : ""}" data-act="role" data-v="prof">Professor</button>
+        <button class="${!prof ? "on" : ""}" data-act="role" data-v="student">Student</button>
+      </div>
+      ${form}
+      <p class="note">Demo accounts: professor <b>prof / prof123</b>, student <b>101 / 1234</b> (roll numbers 101 to 106).<br>
+      Data is stored only in this browser. <a href="#" data-act="reset">Reset all data</a></p>
+    </div>`;
+  }
+
+  function renderProf() {
+    const p = currentProf();
+    const courses = db.courses.filter(c => c.profId === p.id);
+    if (!courses.find(c => c.id === ui.courseId)) ui.courseId = courses[0]?.id || null;
+    const c = courses.find(x => x.id === ui.courseId);
+    root.innerHTML = `
+      <header class="top"><h1>Attendance</h1>
+        <div class="who">${esc(p.name)} · Professor <button class="ghost sm" data-act="logout">Log out</button></div></header>
+      <div class="layout">
+        <aside class="card"><h2>Your courses</h2>
+          <ul class="clist">${courses.map(x => `<li><button class="${x.id === ui.courseId ? "on" : ""}" data-act="course" data-id="${x.id}">
+            ${esc(x.name)}<small>${esc(x.code)} · ${x.rolls.length} students</small></button></li>`).join("")}</ul>
+          <form data-form="add-course">
+            <label>Course name<input name="name" required></label>
+            <label>Code<input name="code" required></label>
+            <button>Add course</button></form>
+        </aside>
+        <main>${c ? courseView(c) : `<div class="card empty">Add a course to get started.</div>`}</main>
+      </div>`;
+  }
+
+  function courseView(c) {
+    const tabs = [["mark","Mark attendance"],["students","Students"],["report","Report"]];
+    const body = ui.tab === "mark" ? markTab(c) : ui.tab === "students" ? studentsTab(c) : reportTab(c);
+    return `<div class="card">
+      <div class="head"><div><h2 style="margin:0">${esc(c.name)}</h2><span class="muted">${esc(c.code)}</span></div>
+        <button class="danger sm" data-act="del-course" data-id="${c.id}">Delete course</button></div>
+      <div class="tabs">${tabs.map(([k,l]) => `<button class="${ui.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${l}</button>`).join("")}</div>
+      ${body}</div>`;
+  }
+
+  function markTab(c) {
+    const roster = rosterOf(c);
+    const day = (db.records[c.id] || {})[ui.date] || {};
+    const marked = roster.filter(s => day[s.roll]).length;
+    if (!roster.length) return `<p class="muted">Add students in the Students tab first.</p>`;
+    return `<div class="bar">
+        <div><label>Date<input type="date" id="dateInput" value="${ui.date}" max="${today()}"></label></div>
+        <button data-act="all" data-v="P">All present</button>
+        <button class="ghost" data-act="all" data-v="A">All absent</button>
+        <button class="danger" data-act="clearday">Clear day</button>
+      </div>
+      <p class="muted">${marked} of ${roster.length} marked. Changes save automatically.</p>
+      <div class="scroll"><table class="tbl"><thead><tr><th>Roll</th><th>Name</th><th>Status</th></tr></thead><tbody>
+      ${roster.map(s => `<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td><span class="pa">
+        ${[["P","Present"],["L","Late"],["A","Absent"]].map(([v,l]) =>
+          `<button class="${v} ${day[s.roll] === v ? "on" : ""}" data-act="mark" data-roll="${esc(s.roll)}" data-v="${v}">${l}</button>`).join("")}
+        </span></td></tr>`).join("")}</tbody></table></div>`;
+  }
+
+  function studentsTab(c) {
+    const roster = rosterOf(c);
+    return `<form data-form="add-student" class="bar">
+        <div><label>Roll number<input name="roll" required></label></div>
+        <div><label>Name<input name="name" required></label></div>
+        <div><label>PIN (default 1234)<input name="pin" value="1234" required></label></div>
+        <button style="margin:0">Add student</button>
+      </form>
+      <div class="scroll"><table class="tbl"><thead><tr><th>Roll</th><th>Name</th><th>PIN</th><th></th></tr></thead><tbody>
+      ${roster.map(s => `<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td>${esc(s.pin)}</td>
+        <td><button class="danger sm" data-act="rm-student" data-roll="${esc(s.roll)}">Remove</button></td></tr>`).join("")
+        || `<tr><td colspan="4" class="muted">No students yet.</td></tr>`}</tbody></table></div>`;
+  }
+
+  function reportTab(c) {
+    const roster = rosterOf(c), t = c.threshold || 75;
+    const rec = db.records[c.id] || {};
+    const dates = Object.keys(rec).sort().reverse();
+    return `<div class="bar">
+        <div><label>Minimum attendance %<input type="number" id="thr" min="1" max="99" value="${t}"></label></div>
+        <button data-act="csv">Export CSV</button>
+      </div>
+      <div class="scroll"><table class="tbl"><thead><tr><th>Roll</th><th>Name</th><th>Present</th><th>Late</th><th>Absent</th><th>Total</th><th>%</th><th>Status</th></tr></thead><tbody>
+      ${roster.map(s => { const st = stats(c.id, s.roll), [k,l] = statusOf(st, t);
+        return `<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td>${st.P}</td><td>${st.L}</td><td>${st.A}</td><td>${st.total}</td>
+        <td><b>${st.total ? st.pct.toFixed(1) : "-"}</b></td><td><span class="badge ${k}">${l}</span></td></tr>`; }).join("")
+        || `<tr><td colspan="8" class="muted">No students yet.</td></tr>`}</tbody></table></div>
+      <h3 style="margin:22px 0 8px">Sessions (${dates.length})</h3>
+      <div class="scroll"><table class="tbl"><thead><tr><th>Date</th><th>Present</th><th>Late</th><th>Absent</th><th></th></tr></thead><tbody>
+      ${dates.map(d => { const vals = roster.map(s => rec[d][s.roll]);
+        const n = (x) => vals.filter(v => v === x).length;
+        return `<tr><td>${d}</td><td>${n("P")}</td><td>${n("L")}</td><td>${n("A")}</td>
+          <td><button class="ghost sm" data-act="editday" data-date="${d}">Edit</button>
+              <button class="danger sm" data-act="delday" data-date="${d}">Delete</button></td></tr>`; }).join("")
+        || `<tr><td colspan="5" class="muted">No sessions recorded yet.</td></tr>`}</tbody></table></div>`;
+  }
+
+  function renderStudent() {
+    const s = db.students.find(x => x.roll === session.roll);
+    const courses = db.courses.filter(c => c.rolls.includes(s.roll));
+    root.innerHTML = `
+      <header class="top"><h1>My attendance</h1>
+        <div class="who">${esc(s.name)} · Roll ${esc(s.roll)} <button class="ghost sm" data-act="logout">Log out</button></div></header>
+      <div class="layout" style="grid-template-columns:1fr">
+        ${courses.length ? `<div class="grid">${courses.map(c => studentCard(c, s)).join("")}</div>`
+                         : `<div class="card empty">You are not enrolled in any course yet.</div>`}
+      </div>`;
+  }
+
+  function studentCard(c, s) {
+    const t = c.threshold || 75, st = stats(c.id, s.roll), [k, label] = statusOf(st, t);
+    const colour = k === "good" ? "var(--ok)" : k === "risk" ? "var(--late)" : "var(--bad)";
+    const prof = db.professors.find(p => p.id === c.profId);
+    const rec = db.records[c.id] || {};
+    const days = Object.keys(rec).filter(d => rec[d][s.roll]).sort().reverse().slice(0, 15);
+    const name = { P:"Present", L:"Late", A:"Absent" };
+    return `<div class="card">
+      <div class="scard">
+        <div class="ring" style="--p:${st.pct.toFixed(1)};--c:${colour}"><span>${st.total ? Math.round(st.pct) + "%" : "-"}</span></div>
+        <div><h3>${esc(c.name)}</h3>
+          <div class="muted">${esc(c.code)}${prof ? " · " + esc(prof.name) : ""}</div>
+          <div class="counts"><span><i class="dot" style="background:var(--ok)"></i>${st.P} present</span>
+            <span><i class="dot" style="background:var(--late)"></i>${st.L} late</span>
+            <span><i class="dot" style="background:var(--bad)"></i>${st.A} absent</span></div></div>
+      </div>
+      <p style="margin:14px 0 4px"><span class="badge ${k}">${label}</span> <span class="muted">Minimum ${t}%</span></p>
+      <p style="margin:6px 0">${advice(st, t)}</p>
+      <details><summary>Recent classes</summary>
+        ${days.map(d => `<div class="hist"><span>${d}</span><b style="color:var(--${rec[d][s.roll] === "P" ? "ok" : rec[d][s.roll] === "L" ? "late" : "bad"})">${name[rec[d][s.roll]]}</b></div>`).join("")
+          || `<p class="muted">Nothing recorded yet.</p>`}
+      </details></div>`;
+  }
+
+  /* ---------- Events ---------- */
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-act]");
+    if (!el) return;
+    e.preventDefault();
+    const a = el.dataset.act, v = el.dataset.v;
+    const c = session?.role === "prof" ? db.courses.find(x => x.id === ui.courseId) : null;
+
+    if (a === "role") { ui.role = v; ui.mode = "login"; }
+    else if (a === "mode") ui.mode = v;
+    else if (a === "logout") session = null;
+    else if (a === "reset") {
+      if (!confirm("Delete all data and restore the demo data?")) return;
+      seed(); session = null; toast("Data reset");
+    }
+    else if (a === "course") { ui.courseId = el.dataset.id; ui.tab = "mark"; }
+    else if (a === "tab") ui.tab = v;
+    else if (a === "del-course") {
+      if (!confirm("Delete this course and all its attendance records?")) return;
+      db.courses = db.courses.filter(x => x.id !== el.dataset.id);
+      delete db.records[el.dataset.id]; save(); toast("Course deleted");
+    }
+    else if (a === "mark" && c) {
+      const recs = (db.records[c.id] ||= {});
+      const day = (recs[ui.date] ||= {});
+      day[el.dataset.roll] = day[el.dataset.roll] === v ? undefined : v;
+      if (day[el.dataset.roll] === undefined) delete day[el.dataset.roll];
+      if (!Object.keys(day).length) delete recs[ui.date];
+      save();
+    }
+    else if (a === "all" && c) {
+      const recs = (db.records[c.id] ||= {});
+      recs[ui.date] = Object.fromEntries(c.rolls.map(r => [r, v]));
+      save(); toast(v === "P" ? "Everyone marked present" : "Everyone marked absent");
+    }
+    else if (a === "clearday" && c) { delete (db.records[c.id] || {})[ui.date]; save(); }
+    else if (a === "rm-student" && c) {
+      if (!confirm("Remove this student and their records from this course?")) return;
+      c.rolls = c.rolls.filter(r => r !== el.dataset.roll);
+      for (const day of Object.values(db.records[c.id] || {})) delete day[el.dataset.roll];
+      save();
+    }
+    else if (a === "editday") { ui.date = el.dataset.date; ui.tab = "mark"; }
+    else if (a === "delday" && c) {
+      if (!confirm("Delete the session on " + el.dataset.date + "?")) return;
+      delete db.records[c.id][el.dataset.date]; save();
+    }
+    else if (a === "csv" && c) return exportCsv(c);
+    render();
+  });
+
+  document.addEventListener("change", (e) => {
+    if (e.target.id === "dateInput" && e.target.value) { ui.date = e.target.value; render(); }
+    if (e.target.id === "thr") {
+      const c = db.courses.find(x => x.id === ui.courseId);
+      const n = Math.min(99, Math.max(1, parseInt(e.target.value, 10) || 75));
+      c.threshold = n; save(); render();
+    }
+  });
+
+  document.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = e.target, kind = f.dataset.form, d = Object.fromEntries(new FormData(f));
+    Object.keys(d).forEach(k => d[k] = String(d[k]).trim());
+
+    if (kind === "login-prof") {
+      const p = db.professors.find(x => x.user === d.user && x.pass === d.pass);
+      if (!p) return toast("Wrong username or password");
+      session = { role:"prof", id:p.id }; ui.courseId = null; ui.tab = "mark";
+    }
+    else if (kind === "register") {
+      if (db.professors.some(x => x.user === d.user)) return toast("Username already taken");
+      const p = { id:uid(), name:d.name, user:d.user, pass:d.pass };
+      db.professors.push(p); save(); session = { role:"prof", id:p.id }; ui.courseId = null;
+    }
+    else if (kind === "login-student") {
+      const s = db.students.find(x => x.roll === d.roll && x.pin === d.pin);
+      if (!s) return toast("Wrong roll number or PIN");
+      session = { role:"student", roll:s.roll };
+    }
+    else if (kind === "add-course") {
+      const c = { id:uid(), profId:session.id, name:d.name, code:d.code, threshold:75, rolls:[] };
+      db.courses.push(c); db.records[c.id] = {}; ui.courseId = c.id; ui.tab = "students"; save();
+    }
+    else if (kind === "add-student") {
+      const c = db.courses.find(x => x.id === ui.courseId);
+      if (c.rolls.includes(d.roll)) return toast("That roll number is already in this course");
+      let s = db.students.find(x => x.roll === d.roll);
+      if (!s) { s = { roll:d.roll, name:d.name, pin:d.pin || "1234" }; db.students.push(s); }
+      c.rolls.push(s.roll); save(); toast("Added " + s.name);
+    }
+    render();
+  });
+
+  function exportCsv(c) {
+    const t = c.threshold || 75;
+    const cell = (x) => `"${String(x).replace(/"/g, '""')}"`;
+    const rows = [["Roll","Name","Present","Late","Absent","Total","Attendance %","Status"]];
+    rosterOf(c).forEach(s => {
+      const st = stats(c.id, s.roll);
+      rows.push([s.roll, s.name, st.P, st.L, st.A, st.total, st.total ? st.pct.toFixed(1) : "", statusOf(st, t)[1]]);
+    });
+    const blob = new Blob([rows.map(r => r.map(cell).join(",")).join("\n")], { type:"text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${c.code}-attendance-${today()}.csv`;
+    a.click(); URL.revokeObjectURL(a.href);
+  }
+
+  render();
+</script>
+</body>
+</html>
